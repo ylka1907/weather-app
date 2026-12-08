@@ -1,4 +1,6 @@
 "use client";
+
+import { GeocodingSchema, WeatherApiSchema } from "./schemas/weather";
 import { useState, useEffect } from "react";
 
 interface WeatherData {
@@ -23,57 +25,115 @@ function getWeatherDescription(code: number): string {
 export default function WeatherPage() {
   const [cityInput, setCityInput] = useState("");
   const [weather, setWeather] = useState<WeatherData | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchWeatherByCity = async (cityName: string) => {
-    setIsLoading(true);
-    setError(null);
+  async function fetchWeatherByCity(cityName: string): Promise<WeatherData> {
+    const geoResponse = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+        cityName,
+      )}&count=1&language=ru&format=json`,
+    );
 
-    try {
-      const geoResponse = await fetch(
-        `https://open-meteo.com{encodeURIComponent(
-          cityInput
-        )}&count=1&language=ru&format=json`,
-      );
-      const geoData = await geoResponse.json();
-
-      if (!geoData.results || geoData.results.length === 0) {
-        setError("Город не найден. Проверьте название.");
-        setWeather(null);
-        return;
-      }
-
-      const location = geoData.results[0];
-      const weatherResponse = await fetch(
-        `https://open-meteo.com{location.latitude}&longitude=${location.longitude}&current=temperature_2m,wind_speed_10m,weather_code&wind_speed_unit=ms`,
-      );
-      const weatherData = await weatherResponse.json();
-
-      setWeather({
-        city: location.name,
-        temperature: Math.round(weatherData.current.temperature_2m),
-        windSpeed: weatherData.current.wind_speed_10m,
-        description: getWeatherDescription(weatherData.current.weather_code),
-      });
-    } catch {
-      setError("Ошибка соединения с сервером. Попробуйте позже.");
-      setWeather(null);
-    } finally {
-      setIsLoading(false);
+    if (!geoResponse.ok) {
+      throw new Error("Не удалось найти город. Попробуйте позже.");
     }
-  };
+
+    const geoJson: unknown = await geoResponse.json();
+
+    const geoResult = GeocodingSchema.safeParse(geoJson);
+
+    if (!geoResult.success) {
+      throw new Error("Сервер вернул некорректные данные о городе.");
+    }
+
+    const geoData = geoResult.data;
+
+    if (!geoData.results || geoData.results.length === 0) {
+      throw new Error("Город не найден. Проверьте название.");
+    }
+
+    const location = geoData.results[0];
+
+    const weatherResponse = await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}&current=temperature_2m,wind_speed_10m,weather_code&wind_speed_unit=ms`,
+    );
+
+    if (!weatherResponse.ok) {
+      throw new Error("Не удалось получить данные о погоде.");
+    }
+
+    const weatherJson: unknown = await weatherResponse.json();
+
+    const weatherResult = WeatherApiSchema.safeParse(weatherJson);
+
+    if (!weatherResult.success) {
+      throw new Error("Сервер вернул некорректные данные о погоде.");
+    }
+
+    const weatherData = weatherResult.data;
+
+    return {
+      city: location.name,
+      temperature: Math.round(weatherData.current.temperature_2m),
+      windSpeed: weatherData.current.wind_speed_10m,
+      description: getWeatherDescription(weatherData.current.weather_code),
+    };
+  }
 
   useEffect(() => {
-    fetchWeatherByCity("Красноярск");
+    let cancelled = false;
+
+    fetchWeatherByCity("Красноярск")
+      .then((data) => {
+        if (!cancelled) {
+          setWeather(data);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setError(
+            error instanceof Error
+              ? error.message
+              : "Ошибка соединения с сервером.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleSearch = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!cityInput.trim()) return;
 
-    await fetchWeatherByCity(cityInput.trim());
-    setCityInput("");
+    const cityName = cityInput.trim();
+
+    if (!cityName) return;
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const data = await fetchWeatherByCity(cityName);
+      setWeather(data);
+      setCityInput("");
+    } catch (error: unknown) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Ошибка соединения с сервером.",
+      );
+      setWeather(null);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -134,7 +194,7 @@ export default function WeatherPage() {
             </span>
 
             <div className="w-full border-t border-slate-800/80 pt-4 mt-2 flex justify-between text-xs text-slate-400">
-              <span>Скорость вестра</span>
+              <span>Скорость ветра</span>
               <span className="font-bold text-slate-200">
                 {weather.windSpeed} м/с
               </span>
