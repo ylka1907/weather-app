@@ -137,8 +137,8 @@ export default function WeatherPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 text-slate-100 flex flex-col items-center justify-center p-6 font-sans">
-      <div className="w-full max-w-md bg-slate-900/70 backdrop-blur-xl border border-slate-800 rounded-3xl p-8 shadow-2xl flex flex-col gap-6">
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-blue-950 to-slate-900 text-slate-100 flex flex-col items-center justify-start sm:justify-center px-4 py-8 sm:p-6 font-sans">
+      <div className="w-full max-w-md bg-slate-900/70 backdrop-blur-xl border border-slate-800 rounded-3xl p-5 sm:p-8 shadow-2xl flex flex-col gap-5 sm:gap-6">
         <div className="text-center">
           <h1 className="text-2xl font-black tracking-wider text-sky-400 uppercase">
             SkyCast//Погода
@@ -148,18 +148,21 @@ export default function WeatherPage() {
           </p>
         </div>
 
-        <form onSubmit={handleSearch} className="flex gap-2">
+        <form
+          onSubmit={handleSearch}
+          className="flex flex-col sm:flex-row gap-3"
+        >
           <input
             type="text"
             value={cityInput}
             onChange={(e) => setCityInput(e.target.value)}
             placeholder="Введите город..."
-            className="flex-1 bg-slate-950/80 border border-slate-800 focus:border-sky-500/60 rounded-2xl px-4 py-3 text-sm text-white outline-none transition-colors"
+            className="w-full min-w-0 flex-1 bg-slate-950/80 border border-slate-800 focus:border-sky-500/60 rounded-2xl px-4 py-3 text-sm text-white outline-none transition-colors"
           />
           <button
             type="submit"
             disabled={isLoading}
-            className="bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-black text-sm px-5 py-3 rounded-2xl transition-all active:scale-95 cursor-pointer"
+            className="w-full sm:w-auto bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-black text-sm px-5 py-3 rounded-2xl transition-all active:scale-95 cursor-pointer"
           >
             {isLoading ? "..." : "Найти"}
           </button>
@@ -178,12 +181,12 @@ export default function WeatherPage() {
         )}
 
         {weather && !isLoading && (
-          <div className="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-6 flex flex-col items-center gap-4 text-center">
-            <span className="text-lg font-bold text-slate-200 tracking-wide">
+          <div className="w-full bg-slate-950/60 border border-slate-800/80 rounded-2xl p-5 sm:p-6 flex flex-col items-center gap-4 text-center">
+            <span className="text-base sm:text-lg font-bold text-slate-200 tracking-wide">
               📍{weather.city}
             </span>
 
-            <div className="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-blue-500">
+            <div className="text-5xl sm:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-blue-500">
               {weather.temperature > 0
                 ? `+${weather.temperature}° `
                 : `${weather.temperature}°`}
